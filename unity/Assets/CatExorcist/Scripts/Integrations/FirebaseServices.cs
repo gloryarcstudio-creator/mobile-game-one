@@ -42,8 +42,7 @@ namespace CatExorcist.Integrations
                 Firebase.Crashlytics.Crashlytics.ReportUncaughtExceptionsAsFatal = true;
 #endif
                 Ready = true;
-                foreach (var e in queue) FirebaseAnalytics.LogEvent(e.Key, e.Value);
-                queue.Clear();
+                if (consentAnalytics != null) Flush();
                 OnReady?.Invoke(); OnReady = null;
             });
         }
@@ -51,7 +50,15 @@ namespace CatExorcist.Integrations
         public void SetConsent(bool analytics, bool ads)
         {
             consentAnalytics = analytics; consentAds = ads;
-            if (Ready) Apply(analytics, ads);
+            if (Ready) { Apply(analytics, ads); Flush(); }
+        }
+
+        // События до ответа о согласии (session_start, первые шаги обучения) ждут в очереди: отправленные при выключенном
+        // хранилище, они не попадают в отчёты Firebase, и начало сессии терялось почти в каждом запуске.
+        void Flush()
+        {
+            foreach (var e in queue) FirebaseAnalytics.LogEvent(e.Key, e.Value);
+            queue.Clear();
         }
 
         static void Apply(bool analytics, bool ads)
@@ -82,7 +89,7 @@ namespace CatExorcist.Integrations
 
         void Log(string name, Parameter[] ps)
         {
-            if (Ready) FirebaseAnalytics.LogEvent(name, ps);
+            if (Ready && consentAnalytics != null) FirebaseAnalytics.LogEvent(name, ps);
             else if (queue.Count < 100) queue.Add(new KeyValuePair<string, Parameter[]>(name, ps));
         }
 
