@@ -24,5 +24,18 @@
       "Card roguelike",
       "3 languages"
     ]
+  },
+  {
+    "slug": "pip-hop",
+    "name": "Pip & Hop",
+    "tagline": "A one-tap arcade game: help Pip the apple hop between tree trunks and collect golden leaves.",
+    "art": "/games/pip-hop/media/key.webp",
+    "status": "dev",
+    "status_label": "Coming soon",
+    "chips": [
+      "Android · iOS later",
+      "One-tap arcade",
+      "12 languages"
+    ]
   }
 ]

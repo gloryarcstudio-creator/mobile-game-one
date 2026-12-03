@@ -40,7 +40,7 @@ def game_cards(games):
         out.append(f'''<a class="game" href="/games/{g["slug"]}/">
   <div class="art"><img src="{g["art"]}" alt="{html.escape(g["name"])}" width="1024" height="500" loading="lazy"></div>
   <div class="body">
-    <h3>{g["name"]}</h3>
+    <h3>{html.escape(g["name"])}</h3>
     <p>{g["tagline"]}</p>
     <div class="chips">{"".join(chips)}</div>
   </div>
