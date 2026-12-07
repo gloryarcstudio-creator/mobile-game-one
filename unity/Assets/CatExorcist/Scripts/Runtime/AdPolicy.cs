@@ -12,7 +12,7 @@ namespace CatExorcist
         public static readonly Dictionary<string, object> Defaults = new Dictionary<string, object>
         {
             ["ads_inter_enabled"] = true,
-            ["ads_inter_min_hours_since_install"] = 24.0, // первый день без interstitial: сначала выявляем платящих
+            ["ads_inter_min_hours_since_install"] = 0.0,  // задержка после установки выключена (было 24 ч); новичков бережёт порог по дому
             ["ads_inter_min_house"] = 5.0,               // и не раньше 5-го дома
             ["ads_inter_interval_sec"] = 120.0,          // пауза между показами
             ["ads_inter_daily_cap"] = 6.0,
@@ -38,7 +38,7 @@ namespace CatExorcist
             if (g.S.Purchases > 0) return false;
             if (g.S.Tut < 9) return false;
             double hours = (g.Now - g.S.FirstLaunch) / 3600000.0;
-            if (hours < c.Number("ads_inter_min_hours_since_install", 24)) return false;
+            if (hours < c.Number("ads_inter_min_hours_since_install", 0)) return false;
             if (g.S.MaxHouse < c.Number("ads_inter_min_house", 5)) return false;
             if (where == "room_clear" && ++roomsSince < c.Number("ads_inter_rooms_between", 3)) return false;
             float now = Time.realtimeSinceStartup;
