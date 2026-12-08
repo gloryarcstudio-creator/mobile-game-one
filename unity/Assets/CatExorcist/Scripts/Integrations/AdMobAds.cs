@@ -69,7 +69,7 @@ namespace CatExorcist.Integrations
         {
             onReady = ready;
             if (AdPolicy.Provider == "unity" && Application.platform == RuntimePlatform.Android && SdkIds.IsSet(SdkIds.UnityGameId) && UnityAdsDirect.Available())
-                unity = new UnityAdsDirect(SdkIds.UnityGameId, SdkIds.UnityRewarded, SdkIds.UnityInterstitial, Debug.isDebugBuild || AdPolicy.TestAds);
+                unity = new UnityAdsDirect(SdkIds.UnityGameId, AdPolicy.UnityRewarded(SdkIds.UnityRewarded), AdPolicy.UnityInterstitial(SdkIds.UnityInterstitial), Debug.isDebugBuild || AdPolicy.TestAds);
             // Ответы SDK приходят не в главном потоке; плагин складывает их в очередь, которую разбирает его объект-исполнитель.
             // Сам он создаётся только при первом обращении к MobileAds.Instance, то есть при MobileAds.Initialize, а мы вызываем
             // её лишь после согласия. Без этой строки при первом запуске ответ о согласии так и оставался в очереди: окно согласия

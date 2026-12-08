@@ -17,16 +17,17 @@ namespace CatExorcist.Integrations
         public const string AdMobTestInterstitial = "ca-app-pub-3940256099942544/1033173712";
 #endif
 
-        // ---- Unity Ads напрямую (ads_provider = "unity", только Android): Game ID и обычные рекламные блоки из кабинета Unity →
-        // Monetization → Ad Units. Блоки BP_… созданы для биддинга AdMob и напрямую не загружаются.
+        // ---- Unity Ads напрямую (ads_provider = "unity", только Android): Game ID и плейсменты из кабинета Unity →
+        // Monetization → Placements. Новый кабинет Unity создаёт только bidding-плейсменты (BP_…), обычных там больше нет.
+        // Плейсменты можно заменить без сборки: Remote Config, ключи ads_unity_rewarded и ads_unity_interstitial.
 #if UNITY_IOS
         public const string UnityGameId = "REPLACE_IOS_UNITY_GAME_ID";
         public const string UnityRewarded = "Rewarded_iOS";
         public const string UnityInterstitial = "Interstitial_iOS";
 #else
         public const string UnityGameId = "800451701";
-        public const string UnityRewarded = "Rewarded_Android";
-        public const string UnityInterstitial = "Interstitial_Android";
+        public const string UnityRewarded = "BP_Rewarded_Android";
+        public const string UnityInterstitial = "BP_Interstitial_Android";
 #endif
 
         // ---- AppLovin MAX (на будущее, если AppLovin откроет приём издателей). Ключ SDK — в AppLovin → Integration Manager.

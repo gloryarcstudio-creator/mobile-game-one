@@ -20,9 +20,17 @@ namespace CatExorcist
             ["ads_inter_rooms_between"] = 3.0,           // показ только после каждой N-й очищенной комнаты
             ["ab_group"] = "control",                    // метка группы A/B для аналитики
             ["ads_provider"] = "unity",                  // "unity" — Unity Ads напрямую (Android), "admob" — AdMob с медиацией
+            ["ads_unity_rewarded"] = "",                 // свои плейсменты Unity Ads вместо вписанных в SdkIds (пусто — из SdkIds)
+            ["ads_unity_interstitial"] = "",
         };
 
         const string ProviderKey = "ce_ads_provider", TestKey = "ce_test_ads";
+        const string UnityRewardedKey = "ce_unity_rewarded", UnityInterKey = "ce_unity_inter";
+
+        /// <summary>Плейсменты Unity Ads из удалённого конфига, сохранённые в прошлом запуске (пусто — брать из SdkIds).</summary>
+        public static string UnityRewarded(string def) => Saved(UnityRewardedKey, def);
+        public static string UnityInterstitial(string def) => Saved(UnityInterKey, def);
+        static string Saved(string key, string def) { var v = PlayerPrefs.GetString(key, "").Trim(); return v.Length > 0 ? v : def; }
 
         /// <summary>Через кого показывать рекламу в этом запуске. Удалённый конфиг приходит позже, чем стартует реклама,
         /// поэтому берём значение, сохранённое в прошлом запуске: смена ads_provider срабатывает со второго запуска.</summary>
@@ -33,6 +41,8 @@ namespace CatExorcist
             var c = Services.Config;
             if (c == null) return;
             PlayerPrefs.SetString(ProviderKey, c.Text("ads_provider", "unity") == "admob" ? "admob" : "unity");
+            PlayerPrefs.SetString(UnityRewardedKey, c.Text("ads_unity_rewarded", "") ?? "");
+            PlayerPrefs.SetString(UnityInterKey, c.Text("ads_unity_interstitial", "") ?? "");
         }
 
         /// <summary>Устройство команды: только тестовая реклама, чтобы свои показы и клики не попадали в рекламные сети

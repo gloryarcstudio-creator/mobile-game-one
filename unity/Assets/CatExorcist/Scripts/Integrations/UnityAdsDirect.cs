@@ -2,8 +2,9 @@
 // Отдельный пакет Unity не нужен: SDK (com.unity3d.ads:unity-ads) уже попадает в сборку вместе с адаптером медиации
 // com.google.ads.mobile.mediation.unity, а второй экземпляр из пакета Advertisement дал бы дубли классов. Поэтому вызовы идут
 // через JNI. Включается выбором ads_provider = "unity" (см. Runtime/AdPolicy.cs), согласие и окно UMP остаются в AdMobAds.
-// Рекламные блоки должны быть обычными (Rewarded_Android, Interstitial_Android): блоки BP_… созданы для биддинга AdMob
-// и напрямую не загружаются. На iOS этого пути нет.
+// Плейсменты — из SdkIds или удалённого конфига. Новый кабинет Unity создаёт только bidding-плейсменты (BP_…); отдаёт ли
+// Unity по ним рекламу без медиации, документация не говорит — это видно по строке ошибки в окне диагностики.
+// На iOS этого пути нет.
 using System;
 using UnityEngine;
 using UnityEngine.Scripting;
@@ -42,7 +43,7 @@ namespace CatExorcist.Integrations
         }
 
         public string Status =>
-            "init=" + (inited ? "ok" : started ? "pending" : "no") + " sdk=" + version
+            "init=" + (inited ? "ok" : started ? "pending" : "no") + " sdk=" + version + " unit=" + rewardedUnit
             + " rewarded=" + (RewardedReady ? "ready" : rewardedLoading ? "loading" : "none")
             + " inter=" + (InterstitialReady ? "ready" : interLoading ? "loading" : "none");
 
