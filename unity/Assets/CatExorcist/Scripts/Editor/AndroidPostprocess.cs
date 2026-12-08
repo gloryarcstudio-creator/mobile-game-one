@@ -85,7 +85,7 @@ namespace CatExorcist.EditorTools
 
         const string KeepMarker = "# Cat Exorcist: SDK keep rules";
 
-        /// <summary>Правила для R8 (Publishing Settings → Minify): классы, которые SDK ищут по имени. Список из README Tenjin.
+        /// <summary>Правила для R8 (Publishing Settings → Minify): классы, которые SDK и игра ищут по имени. Список из README Tenjin плюс Unity Ads.
         /// Без Minify файл не используется, поэтому дописываем всегда.</summary>
         static void AddKeepRules(string path)
         {
@@ -96,6 +96,7 @@ namespace CatExorcist.EditorTools
                 if (File.ReadAllText(file).Contains(KeepMarker)) return;
                 File.AppendAllText(file, "\n" + KeepMarker + "\n"
                     + "-keep class com.tenjin.** { *; }\n"
+                    + "-keep class com.unity3d.ads.** { *; }\n" // Unity Ads напрямую: вызовы по имени через JNI (Integrations/UnityAdsDirect.cs)
                     + "-keep public class com.google.android.gms.ads.identifier.** { *; }\n"
                     + "-keep public class com.google.android.gms.common.** { *; }\n"
                     + "-keep public class com.android.installreferrer.** { *; }\n"

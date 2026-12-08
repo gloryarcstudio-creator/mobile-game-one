@@ -21,12 +21,19 @@ namespace CatExorcist.Integrations
             Services.Ads = new AdMobAds();
         }
 
-        public string Name => "admob";
+        public string Name => unity != null ? "unity" : "admob";
 
-        static bool Test => Debug.isDebugBuild || !SdkIds.IsSet(SdkIds.AdMobRewarded);
+        // Тестовая реклама: Development Build, свои id ещё не вписаны или устройство команды (переключатель в окне диагностики).
+        static bool Test => Debug.isDebugBuild || AdPolicy.TestAds || !SdkIds.IsSet(SdkIds.AdMobRewarded);
         static string RewardedId => Test ? SdkIds.AdMobTestRewarded : SdkIds.AdMobRewarded;
         static string InterId => Test ? SdkIds.AdMobTestInterstitial : SdkIds.IsSet(SdkIds.AdMobInterstitial) ? SdkIds.AdMobInterstitial : null;
 
+        /// <summary>Id Unity Ads в списке рекламных партнёров Google (Additional Consent), как в адаптере медиации.</summary>
+        const int UnityAdsProviderId = 3234;
+
+        // Не null — реклама идёт напрямую через Unity Ads (ads_provider = "unity"), SDK AdMob не запускается.
+        // Окно согласия и кнопка «Настройки конфиденциальности» в обоих случаях от Google UMP.
+        UnityAdsDirect unity;
         Action onReady;
         bool initStarted, inited, readyFired;
         RewardedAd rewarded;
@@ -45,9 +52,10 @@ namespace CatExorcist.Integrations
             {
                 string consent = "?", canReq = "?";
                 try { consent = ConsentInformation.ConsentStatus.ToString(); canReq = ConsentInformation.CanRequestAds().ToString(); } catch (Exception e) { consent = "err " + e.Message; }
-                return "consent=" + consent + " canRequest=" + canReq + " init=" + (inited ? "ok" : initStarted ? "pending" : "no")
-                    + " rewarded=" + (RewardedReady ? "ready" : rewardedLoading ? "loading" : "none") + (Test ? " test" : "")
-                    + (lastError.Length > 0 ? " | " + lastError : "");
+                string sdk = unity != null ? unity.Status
+                    : "init=" + (inited ? "ok" : initStarted ? "pending" : "no") + " rewarded=" + (RewardedReady ? "ready" : rewardedLoading ? "loading" : "none");
+                string err = lastError.Length > 0 ? lastError : unity != null ? unity.LastError : "";
+                return "consent=" + consent + " canRequest=" + canReq + " " + sdk + (Test ? " test" : "") + (err.Length > 0 ? " | " + err : "");
             }
         }
 
@@ -60,6 +68,8 @@ namespace CatExorcist.Integrations
         public void Init(Action ready)
         {
             onReady = ready;
+            if (AdPolicy.Provider == "unity" && Application.platform == RuntimePlatform.Android && SdkIds.IsSet(SdkIds.UnityGameId) && UnityAdsDirect.Available())
+                unity = new UnityAdsDirect(SdkIds.UnityGameId, SdkIds.UnityRewarded, SdkIds.UnityInterstitial, Debug.isDebugBuild || AdPolicy.TestAds);
             // Ответы SDK приходят не в главном потоке; плагин складывает их в очередь, которую разбирает его объект-исполнитель.
             // Сам он создаётся только при первом обращении к MobileAds.Instance, то есть при MobileAds.Initialize, а мы вызываем
             // её лишь после согласия. Без этой строки при первом запуске ответ о согласии так и оставался в очереди: окно согласия
@@ -68,7 +78,7 @@ namespace CatExorcist.Integrations
 #pragma warning disable CS0618 // флаг помечен устаревшим, но работает: все ответы SDK приходят в главном потоке Unity
             MobileAds.RaiseAdEventsOnUnityMainThread = true;
 #pragma warning restore CS0618
-            if (Test && !Application.isEditor) Debug.Log("AdMob: test ads (Development Build or ad unit ids not set in SdkIds)");
+            if (Test && !Application.isEditor) Debug.Log("Ads: test ads (Development Build, team device or ad unit ids not set in SdkIds)");
             UpdateConsent();
             // согласие с прошлого запуска уже есть — реклама грузится сразу, не дожидаясь ответа сервера
             if (ConsentInformation.CanRequestAds()) StartSdk();
@@ -88,24 +98,47 @@ namespace CatExorcist.Integrations
                     if (formErr != null && err == null) Fail("UMP form", formErr.ErrorCode + " " + formErr.Message); // ошибку запроса не затираем: причина в ней
                     bool again = readyFired;
                     StartSdk();
-                    if (again) GameRoot.I?.OnConsentChanged(); // окно открылось уже после старта (согласие устарело)
+                    if (again) { unity?.SetGdprConsent(UnityGdprConsent()); GameRoot.I?.OnConsentChanged(); } // окно открылось уже после старта (согласие устарело)
                     // сервер согласия не ответил или окно не открылось (нет сети на старте, сбой загрузки формы) — без согласия реклама
                     // не включится, поэтому пробуем ещё: через 4, 8, 16, 32 с
-                    if ((err != null || formErr != null) && !initStarted && consentRetry < 4) { consentRetry++; Delay.Run((float)Math.Pow(2, consentRetry + 1), UpdateConsent); }
+                    if ((err == null && formErr == null) || initStarted) return;
+                    if (consentRetry < 4) { consentRetry++; Delay.Run((float)Math.Pow(2, consentRetry + 1), UpdateConsent); }
+                    // Окно согласия Google так и не ответило. У Unity Ads на этот случай есть своё окно согласия: запускаем её,
+                    // не передавая согласие, и она спросит игрока из ЕЭЗ сама.
+                    else if (unity != null) StartSdk(true);
                 });
             });
         }
 
-        void StartSdk()
+        /// <summary>Согласие для Unity Ads: null — не передаём (вне ЕЭЗ или партнёра не было в окне, SDK решает сам).</summary>
+        static bool? UnityGdprConsent()
+        {
+            var c = Consent.Read();
+            if (!c.GdprApplies) return null;
+            if (!c.Ads) return false;
+            return Consent.AdditionalConsent(UnityAdsProviderId);
+        }
+
+        void StartSdk(bool consentUnknown = false)
         {
             if (initStarted) { Ready(); return; }
-            if (!ConsentInformation.CanRequestAds())
+            if (!consentUnknown && !ConsentInformation.CanRequestAds())
             {
                 // отказ или нет сети: игра идёт без рекламы. Ошибку сервера согласия (она и есть причина) не затираем
                 if (!lastError.StartsWith("UMP")) Fail("consent", "ads not allowed yet (" + ConsentInformation.ConsentStatus + ")");
                 Ready(); return;
             }
             initStarted = true;
+            if (unity != null)
+            {
+                try { unity.Start(consentUnknown ? null : UnityGdprConsent(), Ready); return; }
+                catch (Exception e)
+                {
+                    // SDK Unity Ads не запустился: возвращаемся на AdMob (если согласие известно)
+                    Fail("unity start", e.Message); unity = null;
+                    if (consentUnknown) { initStarted = false; Ready(); return; }
+                }
+            }
             try
             {
                 MobileAds.Initialize(status =>
@@ -135,15 +168,17 @@ namespace CatExorcist.Integrations
             {
                 if (err != null) Fail("UMP privacy options", err.Message);
                 StartSdk(); // игрок мог дать согласие только сейчас
+                unity?.SetGdprConsent(UnityGdprConsent());
                 GameRoot.I?.OnConsentChanged();
             });
         }
 
         // ---------------- rewarded
-        public bool RewardedReady => inited && rewarded != null && rewarded.CanShowAd();
+        public bool RewardedReady => unity != null ? unity.RewardedReady : inited && rewarded != null && rewarded.CanShowAd();
 
         public void ShowRewarded(string placement, Action<bool> onDone)
         {
+            if (unity != null) { unity.ShowRewarded(onDone); return; }
             if (!RewardedReady || rewardedDone != null) { onDone(false); LoadRewarded(); return; }
             rewardedDone = onDone; rewardEarned = false; lastPlacement = placement;
             rewarded.Show(r => rewardEarned = true);
@@ -191,10 +226,11 @@ namespace CatExorcist.Integrations
         }
 
         // ---------------- interstitial
-        public bool InterstitialReady => inited && inter != null && inter.CanShowAd();
+        public bool InterstitialReady => unity != null ? unity.InterstitialReady : inited && inter != null && inter.CanShowAd();
 
         public void ShowInterstitial(string placement, Action onClosed)
         {
+            if (unity != null) { unity.ShowInterstitial(onClosed); return; }
             if (!InterstitialReady || interDone != null) { onClosed?.Invoke(); LoadInter(); return; }
             interDone = onClosed; lastPlacement = placement;
             inter.Show();

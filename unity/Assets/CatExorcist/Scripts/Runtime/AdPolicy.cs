@@ -19,7 +19,29 @@ namespace CatExorcist
             ["ads_inter_after_rewarded_sec"] = 180.0,    // не мешаем тем, кто сам смотрит rewarded
             ["ads_inter_rooms_between"] = 3.0,           // показ только после каждой N-й очищенной комнаты
             ["ab_group"] = "control",                    // метка группы A/B для аналитики
+            ["ads_provider"] = "unity",                  // "unity" — Unity Ads напрямую (Android), "admob" — AdMob с медиацией
         };
+
+        const string ProviderKey = "ce_ads_provider", TestKey = "ce_test_ads";
+
+        /// <summary>Через кого показывать рекламу в этом запуске. Удалённый конфиг приходит позже, чем стартует реклама,
+        /// поэтому берём значение, сохранённое в прошлом запуске: смена ads_provider срабатывает со второго запуска.</summary>
+        public static string Provider => PlayerPrefs.GetString(ProviderKey, "unity") == "admob" ? "admob" : "unity";
+
+        public static void OnConfigFetched()
+        {
+            var c = Services.Config;
+            if (c == null) return;
+            PlayerPrefs.SetString(ProviderKey, c.Text("ads_provider", "unity") == "admob" ? "admob" : "unity");
+        }
+
+        /// <summary>Устройство команды: только тестовая реклама, чтобы свои показы и клики не попадали в рекламные сети
+        /// (за клики по своей рекламе AdMob блокирует аккаунт). Включается в окне диагностики, действует после перезапуска.</summary>
+        public static bool TestAds
+        {
+            get => PlayerPrefs.GetInt(TestKey, 0) == 1;
+            set { PlayerPrefs.SetInt(TestKey, value ? 1 : 0); PlayerPrefs.Save(); }
+        }
 
         static float lastInterAt = -9999, lastRewardedAt = -9999;
         static int roomsSince;

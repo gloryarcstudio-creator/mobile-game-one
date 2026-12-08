@@ -59,7 +59,7 @@ namespace CatExorcist
 
             Services.EnsureDefaults();
             SimAds.SimRewardedUi = (placement, done) => hud.ShowSimAd(lastAdLabel ?? placement, done);
-            Services.Config.Init(AdPolicy.Defaults, null);
+            Services.Config.Init(AdPolicy.Defaults, AdPolicy.OnConfigFetched);
             foreach (var a in Services.Analytics) a.Init();
             Services.Notifications.Init();
 
@@ -457,6 +457,9 @@ namespace CatExorcist
             // 1 — хранение/доступ к устройству, 7 — измерение эффективности рекламы, 8/9 — измерение контента и аудитории
             return new Consent { GdprApplies = true, Ads = P(1) && P(7), Analytics = P(1) && (P(8) || P(9)) };
         }
+
+        /// <summary>Согласие для рекламного партнёра из списка Google (строка Additional Consent, её тоже пишет UMP).</summary>
+        public static bool? AdditionalConsent(int providerId) => Core.ConsentStrings.AdditionalConsent(ReadString("IABTCF_AddtlConsent", ""), providerId);
 
 #if UNITY_ANDROID && !UNITY_EDITOR
         static AndroidJavaObject Prefs()

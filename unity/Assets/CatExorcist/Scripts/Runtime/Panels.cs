@@ -39,6 +39,14 @@ namespace CatExorcist
             try { GUIUtility.systemCopyBuffer = string.Join("\n", lines); } catch (Exception e) { Debug.LogException(e); }
             var m = new Modal { Title = "Diagnostics" };
             m.Lines.AddRange(lines);
+            // телефон команды: переводим на тестовую рекламу, чтобы свои показы и клики не считались настоящими
+            bool test = AdPolicy.TestAds;
+            m.Buttons.Add(new ModalButton(test ? "Test ads: ON" : "Test ads: OFF", test ? "#59c36a" : "#ff6b8a", () =>
+            {
+                AdPolicy.TestAds = !test;
+                CloseModal();
+                Root.Toast(test ? "Test ads OFF. Restart the game" : "Test ads ON. Restart the game");
+            }));
             m.Buttons.Add(new ModalButton("OK", "#8a7bd1", CloseModal));
             Ask(m);
         }

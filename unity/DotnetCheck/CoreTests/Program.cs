@@ -32,6 +32,7 @@ static class Program
         Run("Покупки", () => TestProducts(data));
         Run("Арт районов", () => TestDistrictArt(data));
         Run("Слияния и награды", () => TestEconomy(data));
+        Run("Строка согласия для рекламных партнёров", TestAdditionalConsent);
         Run("Бой 90 минут на автопилоте", () => TestSimulation(data));
 
         Console.WriteLine(fails == 0 ? "ВСЁ ОК: " + checks + " проверок" : "ОШИБОК: " + fails + " из " + checks);
@@ -47,6 +48,26 @@ static class Program
     }
 
     // у каждого района со своим артом есть пол, стены, вся мебель из его набора; у каждого призрака — картинка
+    static void TestAdditionalConsent()
+    {
+        const int unity = 3234;
+        Check(ConsentStrings.AdditionalConsent("", unity) == null, "нет строки → неизвестно");
+        Check(ConsentStrings.AdditionalConsent(null, unity) == null, "null → неизвестно");
+        Check(ConsentStrings.AdditionalConsent("2~89.3234.2072~dv.70.108", unity) == true, "v2: согласие");
+        Check(ConsentStrings.AdditionalConsent("2~89.2072~dv.70.3234.108", unity) == false, "v2: показан, без согласия");
+        Check(ConsentStrings.AdditionalConsent("2~89.2072~dv.70.108", unity) == null, "v2: партнёра нет в окне");
+        Check(ConsentStrings.AdditionalConsent("2~~dv.3234", unity) == false, "v2: никому не дали согласия");
+        Check(ConsentStrings.AdditionalConsent("2~3234~dv.", unity) == true, "v2: согласие всем показанным");
+        Check(ConsentStrings.AdditionalConsent("2~13234.32340~dv.323", unity) == null, "v2: похожие id не считаются");
+        Check(ConsentStrings.AdditionalConsent("2~89.3234", unity) == null, "v2 без раздела dv → неизвестно");
+        Check(ConsentStrings.AdditionalConsent("2~89~3234", unity) == null, "v2 с битым разделом dv → неизвестно");
+        Check(ConsentStrings.AdditionalConsent("1~89.3234", unity) == true, "v1: согласие");
+        Check(ConsentStrings.AdditionalConsent("1~89.2072", unity) == null, "v1: отказы не передаются");
+        Check(ConsentStrings.AdditionalConsent("1~", unity) == null, "v1: пусто");
+        Check(ConsentStrings.AdditionalConsent("x~3234~dv.", unity) == null, "мусор вместо версии");
+        Check(ConsentStrings.AdditionalConsent("3234", unity) == null, "одно число без разделов");
+    }
+
     static void TestDistrictArt(GameData data)
     {
         bool Has(string key) => File.Exists(Path.Combine(Res, "Art", key + ".png"));
