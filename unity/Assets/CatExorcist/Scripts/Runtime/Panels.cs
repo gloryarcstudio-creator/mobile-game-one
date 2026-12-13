@@ -14,7 +14,7 @@ namespace CatExorcist
     public sealed partial class Hud
     {
         public string PanelId { get; private set; }
-        string questTab = "daily", prestTab = "main", shopTab = "offers";
+        string questTab = "daily", prestTab = "main", shopTab = "offers"; int shopPage;
         int skinTier, bestPage, roadPage = -1, selJar, selAttach;
         int passJump = -1; // -1: на первую несобранную награду
         readonly Dictionary<string, float> scrollPos = new Dictionary<string, float>();
@@ -47,6 +47,15 @@ namespace CatExorcist
                 CloseModal();
                 Root.Toast(test ? "Test ads OFF. Restart the game" : "Test ads ON. Restart the game");
             }));
+            // демо-режим для проверки в сторах: все экраны и весь магазин открыты сразу
+            bool demo = G.Demo;
+            m.Buttons.Add(new ModalButton(demo ? "Demo: ON" : "Demo: OFF", demo ? "#59c36a" : "#ffb35a", () =>
+            {
+                Root.SetDemo(!demo);
+                CloseModal();
+                shopPage = 0;
+                Root.Toast(demo ? "Demo mode OFF" : "Demo mode ON: all screens and the full shop are open");
+            }));
             m.Buttons.Add(new ModalButton("OK", "#8a7bd1", CloseModal));
             Ask(m);
         }
@@ -76,7 +85,7 @@ namespace CatExorcist
         string PanelSig()
         {
             if (PanelId == null) return "-";
-            string ui = PanelId + "|" + questTab + prestTab + shopTab + skinTier + bestPage + roadPage + selJar + "," + selAttach + "|" + Loc.Lang + "|";
+            string ui = PanelId + "|" + questTab + prestTab + shopTab + shopPage + (G.Demo ? "D" : "") + skinTier + bestPage + roadPage + selJar + "," + selAttach + "|" + Loc.Lang + "|";
             switch (PanelId)
             {
                 case "squad": return ui + S.Inventory.Count + ":" + S.Inventory.Sum(i => i.Stars) + ":" + string.Join(",", S.Squad) + ":" + S.Jars;
@@ -617,9 +626,14 @@ namespace CatExorcist
             if (G.Unlocked("prestige")) offers.Add(new Offer { T = T("Лунный ускоритель"), D = S.BoostPrest > 0 ? T("Активен ещё на ") + S.BoostPrest + T(" освящ. Продлить на 3") : T("x2 лунных камней на 3 освящения"), P = Price("moonboost"), C = "#d68cff", On = () => G.Buy("moonboost"), Img = "offer-moon" });
             if (!S.NoAds) offers.Add(new Offer { T = T("Без рекламы"), D = T("Убирает рекламу между уровнями. Видео за награды — по желанию"), P = Price("noads"), C = "#7fd1ff", On = () => G.Buy("noads"), Img = "offer-noads" });
             if (!(S.AutoUpForever && S.AutoMergeForever)) offers.Add(new Offer { T = T("Автоматизация"), D = T("Автопрокачка и автослияние навсегда"), P = Price("autobundle"), C = "#8ee08a", On = () => G.Buy("autobundle"), Hot = T("Удобно"), Img = "offer-auto" });
-            if (!S.Weekly && offers.Count < 6) offers.Add(new Offer { T = T("Набор недели"), D = T("Насадка S, 500 💎, 20 банок"), P = Price("weekly"), C = "#d68cff", On = () => G.Buy("weekly"), Hot = T("Ограничено"), Img = "gems-4" });
+            if (!S.Weekly && (offers.Count < 6 || G.Demo)) offers.Add(new Offer { T = T("Набор недели"), D = T("Насадка S, 500 💎, 20 банок"), P = Price("weekly"), C = "#d68cff", On = () => G.Buy("weekly"), Hot = T("Ограничено"), Img = "gems-4" });
             offers.Add(new Offer { T = T("20 банок"), D = T("Больше места для пойманных духов"), P = "50 💎", C = "#8ee08a", Img = "jar-empty", On = () => { if (S.Crystals >= 50) { S.Crystals -= 50; S.Jars += 20; Toast("+20 🫙"); } else Toast(T("Нужно 50 💎")); } });
-            var shown = offers.Take(6).ToList();
+            // В демо-режиме показываем все предложения: по пять на странице и кнопка перелистывания.
+            bool paged = G.Demo && offers.Count > 6;
+            int pages = paged ? (offers.Count + 4) / 5 : 1;
+            if (shopPage >= pages) shopPage = 0;
+            var shown = paged ? offers.Skip(shopPage * 5).Take(5).ToList() : offers.Take(6).ToList();
+            if (paged) Ui.Button(r, 24, 140 + 5 * 71 + 14, 312, 36, "More offers  " + (shopPage + 1) + "/" + pages + "  ›", "#8a7bd1", () => shopPage = (shopPage + 1) % pages, 13);
             for (int i = 0; i < shown.Count; i++)
             {
                 var o = shown[i]; float y = 140 + i * 71;

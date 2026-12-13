@@ -81,9 +81,19 @@ namespace CatExorcist
             G.Track("session_start", "house", G.S.MaxHouse, "prestiges", G.S.Prestiges, "payer", G.S.Purchases > 0 ? 1 : 0);
         }
 
+        /// <summary>Демо-режим для проверки магазином приложений (см. Game.Demo). Переключается в окне диагностики.</summary>
+        public const string DemoKey = "ce_demo";
+
+        public void SetDemo(bool on)
+        {
+            PlayerPrefs.SetInt(DemoKey, on ? 1 : 0); PlayerPrefs.Save();
+            G.Demo = on;
+        }
+
         void Build(GameState state)
         {
             G = new Game(Data, state, this);
+            G.Demo = PlayerPrefs.GetInt(DemoKey, 0) == 1;
             var camGo = new GameObject("BattleCamera");
             camGo.transform.SetParent(transform, false);
             cam = camGo.AddComponent<Camera>();

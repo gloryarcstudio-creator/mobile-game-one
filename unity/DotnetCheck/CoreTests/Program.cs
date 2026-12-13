@@ -30,6 +30,7 @@ static class Program
         Run("Формулы = веб-версия", () => TestParity(data));
         Run("Сохранение", () => TestSave(data));
         Run("Покупки", () => TestProducts(data));
+        Run("Демо-режим", () => TestDemo(data));
         Run("Арт районов", () => TestDistrictArt(data));
         Run("Слияния и награды", () => TestEconomy(data));
         Run("Строка согласия для рекламных партнёров", TestAdditionalConsent);
@@ -168,6 +169,23 @@ static class Program
         Check(s2.House == 12 && s2.Crystals == 999 && !s2.Settings.Music && s2.Exp[1].Team[0].Type == "sock" && s2.Ev.Candy == 42, "поля читаются");
         var old = GameState.FromJson("{\"house\":3,\"squad\":[null,5,null,null]}");
         Check(old.House == 3 && old.Squad[1] == 5 && old.Jars == 8 && old.Skins[0] == "ginger", "старое/неполное сохранение");
+    }
+
+    // демо-режим для проверки в сторах: открывает экраны и магазин, но не трогает прогресс и не даёт лишних слотов
+    static void TestDemo(GameData data)
+    {
+        var g = new Game(data, null, new SimHost(), new FixedClock(), 5);
+        Check(!g.Unlocked("shop") && !g.Unlocked("prestige") && !g.Unlocked("auto"), "новая игра: магазин и освящение закрыты");
+        int attach = g.AttachSlots, squad = g.SquadSlots, stars = g.MaxStars, rank = g.MaxRank; string json = g.S.ToJson();
+        g.Demo = true;
+        foreach (var id in new[] { "squad", "quests", "attach", "shop", "wheel", "auto", "bestiary", "raid", "expedition", "prestige", "moon", "turbo", "daily" })
+            Check(g.Unlocked(id), "демо открывает " + id);
+        Check(!g.Unlocked("squad5") && !g.Unlocked("slot4") && !g.Unlocked("ranks") && !g.Unlocked("stars") && !g.Unlocked("elite") && !g.Unlocked("ice"), "демо не даёт слоты, ранги и районы");
+        Check(g.AttachSlots == attach && g.SquadSlots == squad && g.MaxStars == stars && g.MaxRank == rank, "демо не меняет силу игрока");
+        Check(!g.Unlocked("no-such-feature"), "неизвестный id закрыт и в демо");
+        Check(g.S.ToJson() == json, "демо не меняет сохранение");
+        g.Demo = false;
+        Check(!g.Unlocked("shop"), "после выключения магазин снова закрыт");
     }
 
     static void TestProducts(GameData data)

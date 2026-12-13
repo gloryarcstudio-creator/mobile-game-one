@@ -82,7 +82,14 @@ namespace CatExorcist.Core
             return m;
         }
 
-        public bool Unlocked(string id) => D.UnlockById.TryGetValue(id, out var u) && S.MaxStage >= u.Stage;
+        /// <summary>Демо-режим для проверки в App Store и Google Play: все экраны и магазин открыты с первого запуска, чтобы
+        /// проверяющий увидел все функции и покупки без многочасовой игры. Включается в окне диагностики (Настройки → пять
+        /// касаний по версии). Прогресс не меняет: слоты, звёзды, ранги и районы по-прежнему открываются игрой.</summary>
+        public bool Demo;
+        static readonly HashSet<string> DemoIds = new HashSet<string>
+            { "pull", "squad", "collect", "quests", "moon", "daily", "turbo", "attach", "shop", "wheel", "auto", "bestiary", "raid", "expedition", "prestige" };
+
+        public bool Unlocked(string id) => D.UnlockById.TryGetValue(id, out var u) && (S.MaxStage >= u.Stage || (Demo && DemoIds.Contains(id)));
         public int Talent(string k) => S.Altar.TryGetValue(k, out var l) ? l : 0;
         public long StonesFree => Math.Max(0, S.Stones - S.StonesSpent);
         public int AttachSlots => 3 + (Unlocked("slot4") ? 1 : 0) + (VipActive ? 1 : 0);
